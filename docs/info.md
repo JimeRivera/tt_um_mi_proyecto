@@ -9,12 +9,12 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-prueba
+This project generates a VGA video signal (640x480 @ 60Hz) using horizontal and vertical sync counters to display custom graphics on screen.
 
 ## How to test
 
-Explain how to use your project
+Connect a VGA monitor via a Tiny Tapeout VGA Pmod to the output pins (`uo_out`) and provide a 25.175 MHz clock signal.
 
 ## External hardware
 
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+Tiny Tapeout VGA Pmod and a VGA monitor.
