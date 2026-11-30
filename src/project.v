@@ -1,68 +1,65 @@
 /*
- * Copyright (c) 2024 Uri Shaked
+ * Copyright (c) 2024 Jimena Rivera
  * SPDX-License-Identifier: Apache-2.0
  */
 
 `default_nettype none
 
 module tt_um_JimeRivera_tt_um_mi_proyecto(
-  input  wire [7:0] ui_in,    // Dedicated inputs
-  output wire [7:0] uo_out,   // Dedicated outputs
-  input  wire [7:0] uio_in,   // IOs: Input path
-  output wire [7:0] uio_out,  // IOs: Output path
-  output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
+  input  wire [7:0] ui_in,    // IN0..IN7
+  output wire [7:0] uo_out,   // OUT0..OUT7
+  input  wire [7:0] uio_in,   // D0..D7 como entrada
+  output wire [7:0] uio_out,  // D0..D7 como salida
+  output wire [7:0] uio_oe,   // 1 = salida, 0 = entrada
   input  wire       ena,      // always 1 when the design is powered, so you can ignore it
   input  wire       clk,      // clock
   input  wire       rst_n     // reset_n - low to reset
 );
 
-  // VGA signals
-  wire hsync;
-  wire vsync;
-  wire [1:0] R;
-  wire [1:0] G;
-  wire [1:0] B;
-  wire video_active;
-  wire [9:0] pix_x;
-  wire [9:0] pix_y;
+  // Memoria: estado y avance de la clave
+  reg q1, q0, k;
 
-  // TinyVGA PMOD
-  assign uo_out = {hsync, B[0], G[0], R[0], vsync, B[1], G[1], R[1]};
+  // Disparadores (D0..D3 son sensores de entrada)
+  wire h   = ui_in[0] | uio_in[0] | uio_in[1];             // pide AYUDA
+  wire e   = ui_in[1] | ui_in[6] | uio_in[2] | uio_in[3];  // pide EMERGENCIA
 
-  // Unused outputs assigned to 0.
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+  // Clave A (IN4) y luego B (IN5)
+  wire nu  = ~(ui_in[5] & k);                // 0 = clave correcta
+  wire dk  = ~ui_in[5] & (ui_in[4] | k);
 
-  // Suppress unused signals warning
-  wire _unused_ok = &{ena, ui_in, uio_in};
+  // Siguiente estado
+  wire d1  = nu & (q1 | e);
+  wire d0  = nu & ~q1 & ~e & (h | q0);
 
-  reg [9:0] counter;
+  wire act = q1 | q0;
 
-  hvsync_generator hvsync_gen(
-    .clk(clk),
-    .reset(~rst_n),
-    .hsync(hsync),
-    .vsync(vsync),
-    .display_on(video_active),
-    .hpos(pix_x),
-    .vpos(pix_y)
-  );
-  
-  wire [9:0] moving_x = pix_x + counter;
-
-  assign R = video_active ? {moving_x[5], pix_y[2]} : 2'b00;
-  assign G = video_active ? {moving_x[6], pix_y[2]} : 2'b00;
-  assign B = video_active ? {moving_x[7], pix_y[5]} : 2'b00;
-  
-  always @(posedge vsync, negedge rst_n) begin
-    if (~rst_n) begin
-      counter <= 0;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      q1 <= 1'b0;
+      q0 <= 1'b0;
+      k  <= 1'b0;
     end else begin
-      counter <= counter + 1;
+      q1 <= d1;
+      q0 <= d0;
+      k  <= dk;
     end
   end
 
+  // Salidas
+  assign uo_out[0] = ~act;                 // listo (reposo)
+  assign uo_out[1] = act & ~ui_in[7];      // sirena (bloqueada en modo prueba)
+  assign uo_out[2] = q1;                   // luz estroboscópica
+  assign uo_out[3] = q1;                   // transmisión radio
+  assign uo_out[4] = act & ui_in[2];       // alerta médica
+  assign uo_out[5] = act & ~ui_in[3];      // esperando respuesta
+  assign uo_out[6] = act & ui_in[3];       // ayuda en camino (ACK)
+  assign uo_out[7] = k;                    // clave en curso
+
+  // Bidireccionales: D0..D3 entradas, D4..D7 salidas hacia el radio
+  assign uio_out = {act, ui_in[2], q1, q0, 4'b0000};  // D7=ACT, D6=IN2, D5=Q1, D4=Q0
+  assign uio_oe  = 8'b1111_0000;
+
   // Suppress unused signals warning
-  wire _unused_ok_ = &{moving_x, pix_y};
+  wire _unused = &{ena, uio_in[7:4], 1'b0};
 
 endmodule
