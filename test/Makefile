@@ -10,14 +10,14 @@ PROJECT_SOURCES = project.v hvsync_generator.v
 hvsync_generator.v
 
 ifneq ($(GATES),yes)
-
+ 
 # RTL simulation:
 SIM_BUILD				= sim_build/rtl
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
 
 else
 
-# Gate level simulation:
+# Gate level simulation:  
 SIM_BUILD				= sim_build/gl
 COMPILE_ARGS    += -DGL_TEST
 COMPILE_ARGS    += -DFUNCTIONAL
